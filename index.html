@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>班级主页</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#home">
+    <span class="brand-dot"></span>
+    <span id="brandName">班级</span>
+  </a>
+  <nav class="nav" id="nav">
+    <a href="#notices">公告</a>
+    <a href="#timetable">课表</a>
+    <a href="#photos">相册</a>
+    <a href="#board">留言板</a>
+  </nav>
+  <button class="nav-toggle" id="navToggle" aria-label="菜单">≡</button>
+</header>
+
+<main>
+  <section class="hero" id="home">
+    <p class="hero-school" id="heroSchool"></p>
+    <h1 class="hero-title" id="heroTitle"></h1>
+    <p class="hero-slogan" id="heroSlogan"></p>
+    <div class="countdown" id="countdown" hidden>
+      <span class="cd-label">距目标还有</span>
+      <span class="cd-num" id="cdNum">--</span>
+      <span class="cd-label">天</span>
+    </div>
+  </section>
+
+  <section class="section" id="notices">
+    <h2 class="section-title">班级公告</h2>
+    <div class="notice-list" id="noticeList"></div>
+  </section>
+
+  <section class="section" id="timetable">
+    <h2 class="section-title">课表</h2>
+    <div class="table-wrap">
+      <table class="timetable" id="timetable"></table>
+    </div>
+    <p class="hint">临时调课以班级群通知为准。</p>
+  </section>
+
+  <section class="section" id="photos">
+    <h2 class="section-title">班级相册</h2>
+    <div class="gallery" id="photoGrid"></div>
+    <p class="hint">图片放在 <code>assets/img/</code> 下，在 <code>data.js</code> 里填文件名即可。</p>
+  </section>
+
+  <section class="section" id="board">
+    <h2 class="section-title">留言板</h2>
+    <p class="hint" id="boardHint">现在是本地模式：留言只存在你自己的浏览器里。接入后端后大家就能互相看见了。</p>
+    <form class="msg-form" id="msgForm">
+      <input id="msgName" maxlength="12" placeholder="昵称" autocomplete="off">
+      <textarea id="msgText" maxlength="200" rows="3" placeholder="说点什么……" required></textarea>
+      <button type="submit">发送</button>
+    </form>
+    <ul class="msg-list" id="msgList"></ul>
+  </section>
+</main>
+
+<footer class="footer">
+  <p><span id="footSchool"></span> · <span id="footClass"></span></p>
+  <p class="foot-note">维护：<span id="footMaintainer"></span> · <span id="footNote"></span></p>
+</footer>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
