@@ -552,7 +552,6 @@
   /* ================= 登录 ================= */
   function renderAuth() {
     const form = $("loginForm"), profile = $("profile"), setup = $("setupBlock");
-    const hasAccounts = Object.keys(loadAccounts()).length > 0;
     if (identity) {
       form.hidden = true; profile.hidden = false; setup.hidden = true;
       $("authTitle").textContent = "我的资料";
@@ -564,8 +563,8 @@
       $("pwdBtn").hidden = identity.role === "guest";
       $("pwdForm").hidden = true;
     } else {
-      form.hidden = !hasAccounts;
-      setup.hidden = hasAccounts;
+      form.hidden = false;
+      setup.hidden = true;
       profile.hidden = true;
       $("authTitle").textContent = "登录";
       $("authIntro").textContent = "用昵称或 UID 加密码登录。没有账号请联系站长或管理员添加。";
@@ -601,8 +600,14 @@
       const r = await API.login(name, pass);
       if (r.error) { $("authIntro").textContent = r.error; return; }
       saveIdentity({ uid: r.uid, name: r.name, role: r.role, avatar: r.avatar || "", token: r.token });
+      $("setupBlock").hidden = true;
       renderAll();
       location.hash = "#home";
+    });
+
+    $("setupLink").addEventListener("click", (e) => {
+      e.preventDefault();
+      $("setupBlock").hidden = !$("setupBlock").hidden;
     });
 
     $("guestLink").addEventListener("click", (e) => {
