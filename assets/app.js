@@ -17,6 +17,7 @@
   };
 
   const ROLE_LABEL = { owner: "站长", admin: "管理员", user: "普通用户", guest: "游客" };
+  const SETUP_MODE = location.search.indexOf("setup") >= 0;
   let identity = null;
   let currentContentId = null;
   let currentTopicId = null;
@@ -562,10 +563,12 @@
       $("logoutBtn").textContent = identity.role === "guest" ? "登录" : "退出登录";
       $("pwdBtn").hidden = identity.role === "guest";
       $("pwdForm").hidden = true;
+      $("guestHint").hidden = true;
     } else {
       form.hidden = false;
-      setup.hidden = true;
+      setup.hidden = !SETUP_MODE;
       profile.hidden = true;
+      $("guestHint").hidden = false;
       $("authTitle").textContent = "登录";
       $("authIntro").textContent = "用昵称或 UID 加密码登录。没有账号请联系站长或管理员添加。";
     }
@@ -603,11 +606,6 @@
       $("setupBlock").hidden = true;
       renderAll();
       location.hash = "#home";
-    });
-
-    $("setupLink").addEventListener("click", (e) => {
-      e.preventDefault();
-      $("setupBlock").hidden = !$("setupBlock").hidden;
     });
 
     $("guestLink").addEventListener("click", (e) => {
