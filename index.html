@@ -14,61 +14,357 @@
     <span id="brandName">班级</span>
   </a>
   <nav class="nav" id="nav">
-    <a href="#notices">公告</a>
-    <a href="#timetable">课表</a>
-    <a href="#photos">相册</a>
-    <a href="#board">留言板</a>
+    <a href="#home" class="nav-link active" data-page="home">首页</a>
+    <a href="#content" class="nav-link" data-page="content">内容</a>
+    <a href="#discuss" class="nav-link" data-page="discuss">讨论</a>
+    <a href="#features" class="nav-link" data-page="features">功能</a>
+    <a href="#admin" class="nav-link" data-page="admin" id="navAdmin" hidden>管理</a>
   </nav>
+  <button class="bell" id="bellBtn" title="消息">🔔<span class="badge" id="bellBadge" hidden>0</span></button>
+  <div class="user-chip" id="userChip" title="点击编辑资料"></div>
   <button class="nav-toggle" id="navToggle" aria-label="菜单">≡</button>
 </header>
 
+<div class="notify-panel" id="notifyPanel" hidden>
+  <div class="notify-head">
+    <b>消息</b>
+    <button type="button" class="link-btn" id="readAllBtn">全部已读</button>
+  </div>
+  <ul class="notify-list" id="notifyList"></ul>
+</div>
+
+<div class="mention-picker" id="mentionPicker" hidden>
+  <p class="hint">选择要 @ 的人</p>
+  <div class="mention-list" id="mentionList"></div>
+</div>
+
 <main>
-  <section class="hero" id="home">
-    <p class="hero-school" id="heroSchool"></p>
-    <h1 class="hero-title" id="heroTitle"></h1>
-    <p class="hero-slogan" id="heroSlogan"></p>
-    <div class="countdown" id="countdown" hidden>
-      <span class="cd-label">距目标还有</span>
-      <span class="cd-num" id="cdNum">--</span>
-      <span class="cd-label">天</span>
+
+  <!-- ================= 首页 ================= -->
+  <section class="page active" id="page-home">
+    <div class="hero">
+      <p class="hero-school" id="heroSchool"></p>
+      <h1 class="hero-title" id="heroTitle"></h1>
+      <p class="hero-slogan" id="heroSlogan"></p>
+    </div>
+
+    <div class="home-layout">
+      <div class="home-main">
+        <section class="panel">
+          <h2 class="panel-title">公告</h2>
+          <div class="notice-list" id="noticeList"></div>
+          <button type="button" class="link-btn" id="noticeToggle" hidden>展开全部</button>
+        </section>
+
+        <section class="panel">
+          <h2 class="panel-title">作业</h2>
+          <div class="hw-list" id="homeworkList"></div>
+          <button type="button" class="link-btn" id="hwToggle" hidden>展开已完成</button>
+        </section>
+
+        <section class="panel">
+          <h2 class="panel-title">精选内容</h2>
+          <div class="cards" id="featuredList"></div>
+        </section>
+      </div>
+
+      <aside class="home-side">
+        <section class="panel">
+          <h2 class="panel-title">打卡</h2>
+          <button class="checkin-btn" id="checkinBtn">今日打卡</button>
+          <p class="quote" id="quoteBox">点一下，随机抽一句班级名言。</p>
+          <p class="checkin-count" id="checkinCount"></p>
+        </section>
+      </aside>
     </div>
   </section>
 
-  <section class="section" id="notices">
-    <h2 class="section-title">班级公告</h2>
-    <div class="notice-list" id="noticeList"></div>
-  </section>
-
-  <section class="section" id="timetable">
-    <h2 class="section-title">课表</h2>
-    <div class="table-wrap">
-      <table class="timetable" id="timetable"></table>
+  <!-- ================= 内容列表 ================= -->
+  <section class="page" id="page-content">
+    <div class="shop">
+      <header class="shop-head">
+        <h1>内容</h1>
+        <p class="hint">点标题看详情。登录用户可以发布和点赞，游客只能评论。</p>
+        <p class="shop-quota" id="contentQuota"></p>
+        <p class="head-actions"><a class="btn-link" href="#compose">+ 发布内容</a></p>
+      </header>
+      <div class="rows" id="contentList"></div>
     </div>
-    <p class="hint">临时调课以班级群通知为准。</p>
   </section>
 
-  <section class="section" id="photos">
-    <h2 class="section-title">班级相册</h2>
-    <div class="gallery" id="photoGrid"></div>
-    <p class="hint">图片放在 <code>assets/img/</code> 下，在 <code>data.js</code> 里填文件名即可。</p>
+  <!-- ================= 内容详情 ================= -->
+  <section class="page" id="page-contentDetail">
+    <div class="shop" id="contentDetail"></div>
   </section>
 
-  <section class="section" id="board">
-    <h2 class="section-title">留言板</h2>
-    <p class="hint" id="boardHint">现在是本地模式：留言只存在你自己的浏览器里。接入后端后大家就能互相看见了。</p>
-    <form class="msg-form" id="msgForm">
-      <input id="msgName" maxlength="12" placeholder="昵称" autocomplete="off">
-      <textarea id="msgText" maxlength="200" rows="3" placeholder="说点什么……" required></textarea>
-      <button type="submit">发送</button>
-    </form>
-    <ul class="msg-list" id="msgList"></ul>
+  <!-- ================= 讨论列表 ================= -->
+  <section class="page" id="page-discuss">
+    <div class="shop">
+      <header class="shop-head">
+        <h1>讨论</h1>
+        <p class="hint">点标题进话题。游客只能回帖，不能发新话题。</p>
+        <p class="shop-quota" id="discussQuota"></p>
+        <p class="head-actions"><a class="btn-link" href="#newtopic">+ 发话题</a></p>
+      </header>
+      <div class="rows" id="topicList"></div>
+    </div>
   </section>
+
+  <!-- ================= 讨论详情 ================= -->
+  <section class="page" id="page-discussDetail">
+    <div class="shop" id="discussDetail"></div>
+  </section>
+
+  <!-- ================= 发布内容 ================= -->
+  <section class="page" id="page-compose">
+    <div class="shop">
+      <header class="shop-head">
+        <h1>发布内容</h1>
+        <p class="hint">图片、视频、文件，配一句说明。一条内容可以带多个文件。</p>
+      </header>
+      <p class="hint guest-hint" id="composeHint" hidden>登录后才能发布内容。</p>
+      <form class="composer" id="contentForm" hidden>
+        <input id="cTitle" maxlength="40" placeholder="标题" required>
+        <input id="cDesc" maxlength="120" placeholder="一句说明（可选）">
+        <div class="composer-row">
+          <label class="file-btn">+ 选择文件（可多选）<input type="file" id="cFile" multiple hidden></label>
+          <button type="button" class="at-btn" data-at="cDesc">@</button>
+          <span class="hint" id="fileName">未选择文件</span>
+          <button type="submit">发布</button>
+        </div>
+        <div class="file-preview" id="filePreview"></div>
+        <p class="composer-hint" id="contentHint"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= 发话题 ================= -->
+  <section class="page" id="page-newtopic">
+    <div class="shop">
+      <header class="shop-head">
+        <h1>发话题</h1>
+        <p class="hint">起个标题，把想说的写清楚。</p>
+      </header>
+      <p class="hint guest-hint" id="newtopicHint" hidden>游客不能发新话题，登录后再来。</p>
+      <form class="composer" id="topicForm" hidden>
+        <input id="tTitle" maxlength="60" placeholder="话题标题" required>
+        <textarea id="tBody" rows="4" maxlength="300" placeholder="说点什么……" required></textarea>
+        <div class="composer-row">
+          <button type="button" class="at-btn" data-at="tBody">@</button>
+          <span></span>
+          <button type="submit">发布话题</button>
+        </div>
+        <p class="composer-hint" id="topicHint"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= 功能 ================= -->
+  <section class="page" id="page-features">
+    <div class="shop">
+      <header class="shop-head">
+        <h1>功能</h1>
+        <p class="hint">班级用的小工具。</p>
+      </header>
+      <div class="rows">
+        <a class="row" href="#polls">
+          <span class="row-title">投票</span>
+          <span class="row-meta">发起投票、看柱状结果和投票日志</span>
+        </a>
+        <div class="row row-disabled">
+          <span class="row-title">课表</span>
+          <span class="row-meta">建设中</span>
+        </div>
+        <div class="row row-disabled">
+          <span class="row-title">相册</span>
+          <span class="row-meta">建设中</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 投票列表 ================= -->
+  <section class="page" id="page-polls">
+    <div class="shop">
+      <header class="shop-head">
+        <h1>投票</h1>
+        <p class="hint">登录用户可以发起和参加投票，游客只能看和评论。</p>
+        <p class="shop-quota" id="pollQuota"></p>
+        <p class="head-actions"><a class="btn-link" href="#newpoll">+ 发起投票</a></p>
+      </header>
+      <div class="rows" id="pollList"></div>
+    </div>
+  </section>
+
+  <!-- ================= 投票详情 ================= -->
+  <section class="page" id="page-pollDetail">
+    <div class="shop" id="pollDetail"></div>
+  </section>
+
+  <!-- ================= 发起投票 ================= -->
+  <section class="page" id="page-newpoll">
+    <div class="shop">
+      <header class="shop-head">
+        <h1>发起投票</h1>
+        <p class="hint">至少两个选项，选项可以随时增删。</p>
+      </header>
+      <p class="hint guest-hint" id="newpollHint" hidden>登录后才能发起投票。</p>
+      <form class="composer" id="pollForm" hidden>
+        <input id="pTitle" maxlength="50" placeholder="投票标题" required>
+        <input id="pDesc" maxlength="100" placeholder="补充说明（可选）">
+        <div class="opt-list" id="optList"></div>
+        <button type="button" class="link-btn" id="addOpt">+ 添加选项</button>
+
+        <div class="anon-block">
+          <p class="hint">匿名设置</p>
+          <label class="anon-opt"><input type="radio" name="anonMode" value="none" checked> 禁止匿名：所有投票公开姓名</label>
+          <label class="anon-opt"><input type="radio" name="anonMode" value="allow"> 允许匿名：投票人自己选</label>
+          <label class="anon-opt"><input type="radio" name="anonMode" value="all"> 全部匿名：都不显示姓名</label>
+          <label class="anon-opt"><input type="checkbox" id="creatorSees" checked> 匿名者对发起者可见</label>
+        </div>
+
+        <div class="composer-row">
+          <span></span>
+          <button type="submit">发布投票</button>
+        </div>
+        <p class="composer-hint" id="pollHint"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= 公告详情 ================= -->
+  <section class="page" id="page-announce">
+    <div class="shop" id="announceDetail"></div>
+  </section>
+
+  <!-- ================= 作业详情 ================= -->
+  <section class="page" id="page-homeworkDetail">
+    <div class="shop" id="homeworkDetail"></div>
+  </section>
+
+  <!-- ================= 管理 ================= -->
+  <section class="page" id="page-admin">
+    <div class="shop">
+      <header class="shop-head">
+        <h1>管理</h1>
+        <p class="hint">站长和管理员可见，操作结果会通知当事人。</p>
+      </header>
+
+      <section class="admin-block">
+        <h2 class="panel-title">发公告</h2>
+        <form class="composer" id="annForm">
+          <input id="annTitle" maxlength="40" placeholder="公告标题" required>
+          <textarea id="annText" rows="3" maxlength="300" placeholder="公告内容，公告不能回复。" required></textarea>
+          <div class="composer-row">
+            <span></span>
+            <button type="submit">发布公告</button>
+          </div>
+        </form>
+        <ul class="list admin-list" id="adminAnnList"></ul>
+      </section>
+
+      <section class="admin-block">
+        <h2 class="panel-title">发布作业</h2>
+        <form class="composer" id="hwForm">
+          <div class="hw-form-row">
+            <input id="hwSubject" maxlength="10" placeholder="科目" required>
+            <input id="hwDue" type="date" required>
+          </div>
+          <input id="hwTitle" maxlength="50" placeholder="作业标题" required>
+          <textarea id="hwDesc" rows="3" maxlength="300" placeholder="作业说明（可选）"></textarea>
+          <div class="composer-row">
+            <span></span>
+            <button type="submit">发布作业</button>
+          </div>
+        </form>
+        <ul class="list admin-list" id="adminHwList"></ul>
+      </section>
+
+      <section class="admin-block">
+        <h2 class="panel-title">新增空账号</h2>
+        <form class="composer" id="userForm">
+          <input id="newUserName" maxlength="12" placeholder="初始昵称（英文字母）" required>
+          <input id="newUserPass" type="password" placeholder="初始密码" required>
+          <div class="composer-row">
+            <span></span>
+            <button type="submit">添加</button>
+          </div>
+          <p class="composer-hint" id="newUserHint"></p>
+        </form>
+        <ul class="list admin-list" id="adminEmptyUsers"></ul>
+      </section>
+
+      <section class="admin-block">
+        <h2 class="panel-title">用户管理</h2>
+        <ul class="list admin-list" id="adminUserList"></ul>
+      </section>
+
+      <section class="admin-block">
+        <h2 class="panel-title">精选内容</h2>
+        <ul class="list admin-list" id="adminFeatureList"></ul>
+      </section>
+
+      <section class="admin-block" id="adminRoleBlock" hidden>
+        <h2 class="panel-title">管理员设置（仅站长）</h2>
+        <ul class="list admin-list" id="adminRoleList"></ul>
+      </section>
+    </div>
+  </section>
+
+  <!-- ================= 登录 / 资料 ================= -->
+  <section class="page" id="page-login">
+    <div class="auth-wrap">
+      <h1 id="authTitle">登录</h1>
+      <p class="hint" id="authIntro">用昵称或 UID 加密码登录。没有账号请联系站长或管理员添加。</p>
+
+      <div class="setup-block" id="setupBlock" hidden>
+        <p class="hint">第一次使用：先创建站长账号（UID 从 0 开始）。</p>
+        <form class="auth-form" id="setupForm">
+          <input id="setupName" maxlength="12" placeholder="站长昵称（英文字母）" required>
+          <input id="setupPass" type="password" placeholder="设置密码" required>
+          <button type="submit">创建</button>
+        </form>
+      </div>
+
+      <form class="auth-form" id="loginForm">
+        <input id="loginName" maxlength="20" placeholder="昵称或 UID" autocomplete="off" required>
+        <input id="loginPass" type="password" placeholder="密码" required>
+        <button type="submit">登录</button>
+      </form>
+
+      <p class="hint">没有账号？找站长或管理员添加。<a href="#" id="guestLink">以游客身份进入</a></p>
+
+      <div class="profile" id="profile" hidden>
+        <div class="profile-top">
+          <label class="profile-avatar" for="avatarFile" title="点击换头像">
+            <input type="file" id="avatarFile" accept="image/*" hidden>
+            <span id="avatarPreview">🐟</span>
+          </label>
+          <div class="profile-info">
+            <div class="profile-name-row">
+              <input id="nameInput" maxlength="12">
+              <button type="button" class="mini-btn" id="saveName">保存</button>
+            </div>
+            <p class="hint" id="profileMeta"></p>
+          </div>
+        </div>
+        <p class="hint" id="profileHint"></p>
+
+        <button type="button" class="link-btn" id="pwdBtn">修改密码</button>
+        <div class="pwd-form" id="pwdForm" hidden>
+          <input id="oldPass" type="password" placeholder="旧密码" autocomplete="off">
+          <input id="newPass" type="password" placeholder="新密码" autocomplete="off">
+          <button type="button" class="mini-btn" id="savePass">保存</button>
+        </div>
+
+        <button type="button" class="link-btn" id="logoutBtn">退出登录</button>
+      </div>
+    </div>
+  </section>
+
 </main>
 
-<footer class="footer">
-  <p><span id="footSchool"></span> · <span id="footClass"></span></p>
-  <p class="foot-note">维护：<span id="footMaintainer"></span> · <span id="footNote"></span></p>
-</footer>
+<footer class="footer"></footer>
 
 <script src="assets/data.js"></script>
 <script src="assets/app.js"></script>
