@@ -55,13 +55,7 @@
       const o = JSON.parse(s);
       if (!o || !o.name) return null;
       if (!o.role) { o.role = o.guest ? "guest" : "user"; o.uid = o.uid || (o.guest ? "g" : "u") + simpleHash(o.name); }
-      if (!o.guest) {
-        const acc = loadAccounts()[o.name];
-        if (!acc) return null;
-        o.role = acc.role || o.role;
-        o.uid = acc.uid;
-        o.avatar = acc.avatar || o.avatar;
-      }
+      if (!o.guest && !o.token) return null;
       return o;
     } catch (e) { return null; }
   }
@@ -579,32 +573,34 @@
   }
 
   function bindAuth() {
-    $("loginForm").addEventListener("submit", (e) => {
+    $("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const key = $("loginName").value.trim();
       const pass = $("loginPass").value;
       if (!key || !pass) return;
-      const r = loginUser(key, pass);
-      if (r.err) { $("authIntro").textContent = r.err; return; }
+      $("authIntro").textContent = "登录中……";
+      let r;
+      try { r = await API.login(key, pass); } catch (err) { $("authIntro").textContent = "网络错误：" + err.message; return; }
+      if (r.error) { $("authIntro").textContent = r.error; return; }
+      saveIdentity({ uid: r.uid, name: r.name, role: r.role, avatar: r.avatar || "", token: r.token });
       $("loginPass").value = "";
+      $("authIntro").textContent = "用昵称或 UID 加密码登录。没有账号请联系站长或管理员添加。";
       renderAll();
-      if (r.empty) {
-        location.hash = "#login";
-        $("profileHint").textContent = "这是新账号：请先设置头像，并确认或修改昵称。";
-      } else {
-        location.hash = "#home";
-      }
+      location.hash = "#home";
     });
 
-    $("setupForm").addEventListener("submit", (e) => {
+    $("setupForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = $("setupName").value.trim();
       const pass = $("setupPass").value;
       if (!name || !pass) return;
       if (!validName(name)) { $("authIntro").textContent = "昵称只能使用英文字母。"; return; }
-      const r = createAccount(name, pass, "owner", false);
-      if (r.err) { $("authIntro").textContent = r.err; return; }
-      loginUser(name, pass);
+      let b;
+      try { b = await API.bootstrap(name, pass); } catch (err) { $("authIntro").textContent = "网络错误：" + err.message; return; }
+      if (b.error) { $("authIntro").textContent = b.error; return; }
+      const r = await API.login(name, pass);
+      if (r.error) { $("authIntro").textContent = r.error; return; }
+      saveIdentity({ uid: r.uid, name: r.name, role: r.role, avatar: r.avatar || "", token: r.token });
       renderAll();
       location.hash = "#home";
     });
@@ -753,136 +749,128 @@
   }
 
   /* ================= 内容列表 ================= */
-  function renderContentList() {
-    const lim = limits();
+  function fmtTime(ts) { return ts ? String(ts).slice(0, 16).replace("T", " ") : ""; }
+  function asArray(x) { if (!x) return []; return Array.isArray(x) ? x : [x]; }
+
+  async function renderContentList() {
     const quotaEl = $("contentQuota");
     if (!identity) quotaEl.textContent = "未登录：只能浏览。";
-    else if (identity.role === "guest") quotaEl.textContent = "游客：只能评论，不能发布和点赞。";
-    else if (isStaff()) quotaEl.textContent = "管理员不限额，可以发布和管理内容。";
-    else {
-      const used = qGet("content");
-      quotaEl.textContent = used >= lim.posts
-        ? "今日发布额度已用完（" + used + "/" + lim.posts + "），请联系管理员。"
-        : "今日发布额度：" + used + "/" + lim.posts + "。";
-    }
+    else if (identity.role === "guest") quotaEl.textContent = "游客：只能浏览。";
+    else quotaEl.textContent = isStaff() ? "管理员不限额。" : "已登录。";
 
     const box = $("contentList");
-    const items = loadItems();
+    box.innerHTML = '<p class="hint">加载中……</p>';
+    let list;
+    try { list = asArray(await API.listContent()); }
+    catch (e) { box.innerHTML = '<p class="hint">加载失败：' + escapeHtml(e.message) + '</p>'; return; }
+
     box.innerHTML = "";
-    if (!items.length) { box.appendChild(emptyBox("还没有内容。")); return; }
-    items.forEach((it) => {
+    if (!list.length) { box.appendChild(emptyBox("还没有内容。")); return; }
+    list.forEach((it) => {
       const a = document.createElement("a");
       a.className = "row";
       a.href = "#content/" + it.id;
-      a.innerHTML = `
-        <span class="row-title">${escapeHtml(it.title)}</span>
-        <span class="row-meta">${nameHtml(it.author, it.role)} · ${it.time} · 💬 ${(it.comments || []).length} · 👍 ${it.likes || 0}</span>`;
+      a.innerHTML = `<span class="row-title">${escapeHtml(it.title)}</span>
+        <span class="row-meta">${nameHtml(it.author, it.author_role)} · ${fmtTime(it.created_at)} · 👍 ${it.likes || 0}</span>`;
       box.appendChild(a);
     });
   }
 
   /* ================= 内容详情 ================= */
-  function renderContentDetail(id) {
-    currentContentId = id;
+  async function renderContentDetail(id) {
     const box = $("contentDetail");
-    const it = loadItems().find((x) => String(x.id) === String(id));
-    if (!it) { box.innerHTML = '<p class="hint">这条内容不存在了。<a href="#content">返回列表</a></p>'; return; }
+    box.innerHTML = '<p class="hint">加载中……</p>';
+    let it, comments;
+    try {
+      it = await API.getContent(id);
+      comments = asArray(await API.listComments("content", id));
+    } catch (e) {
+      box.innerHTML = '<p class="hint">加载失败：' + escapeHtml(e.message) + '</p>';
+      return;
+    }
+    if (!it || !it.id) { box.innerHTML = '<p class="hint">内容不存在。</p>'; return; }
 
-    const comments = (it.comments || []).map((c) =>
-      `<li>${nameHtml(c.author, roleOfName(c.author))}<span class="c-text">${highlight(c.text)}</span></li>`
+    const cmtHtml = comments.map((c) =>
+      `<li>${nameHtml(c.name, c.role)}<span class="c-text">${highlight(c.body)}</span></li>`
     ).join("");
 
     box.innerHTML = `
       <a class="back" href="#content">← 返回内容</a>
       <article class="post">
         <header class="post-head">
-          <span class="avatar">${avatarHtml(it.avatar)}</span>
-          ${nameHtml(it.author, it.role)} ${roleTag(it.role)}
-          <span class="post-time">${it.time}</span>
+          <span class="avatar">${avatarHtml(it.author_avatar)}</span>
+          ${nameHtml(it.author, it.author_role)} ${roleTag(it.author_role)}
+          <span class="post-time">${fmtTime(it.created_at)}</span>
         </header>
         <h1 class="detail-title">${escapeHtml(it.title)}</h1>
-        ${it.desc ? `<p class="post-body">${highlight(it.desc)}</p>` : ""}
+        ${it.descr ? `<p class="post-body">${highlight(it.descr)}</p>` : ""}
         ${renderFiles(it.files)}
         <div class="post-actions">
           <button type="button" class="act" id="likeBtn">👍 <b>${it.likes || 0}</b></button>
           <button type="button" class="act" id="dislikeBtn">👎 <b>${it.dislikes || 0}</b></button>
-          <span class="act-static">💬 ${(it.comments || []).length}</span>
+          <span class="act-static">💬 ${comments.length}</span>
         </div>
       </article>
+
       <section class="post comment-block">
         <h2 class="panel-title">评论</h2>
-        <ul class="comments">${comments || '<li class="hint">还没有评论。</li>'}</ul>
-        <form class="comment-form" id="commentForm">
-          <input id="cComment" maxlength="200" placeholder="写条评论……" required>
-          <button type="button" class="at-btn" data-at="cComment">@</button>
-          <button type="submit">评论</button>
-        </form>
+        <ul class="comments">${cmtHtml || '<li class="hint">还没有评论。</li>'}</ul>
+        ${(identity && identity.token)
+          ? `<form class="comment-form" id="commentForm">
+               <input id="cComment" maxlength="200" placeholder="写条评论……" required>
+               <button type="button" class="at-btn" data-at="cComment">@</button>
+               <button type="submit">评论</button>
+             </form>`
+          : '<p class="hint">登录后才能评论。</p>'}
       </section>`;
 
-    if (canManageItem(it)) {
+    const canDelete = identity && (identity.uid === it.author_uid || isStaff());
+    if (canDelete) {
       manageBar(box, [{
         label: "删除这条内容", cls: "danger",
-        fn: () => {
+        fn: async () => {
           if (!confirm("确定删除「" + it.title + "」？")) return;
-          saveItems(loadItems().filter((x) => String(x.id) !== String(it.id)));
-          pushNotify(it.author, { msg: "你的内容「" + it.title + "」被删除了" });
+          const r = await API.deleteContent(identity.token, it.id);
+          if (r.error) { alert(r.error); return; }
           renderContentList();
           location.hash = "#content";
         }
       }]);
     }
 
-    const blocked = !identity || identity.role === "guest";
-    if (blocked) { $("likeBtn").classList.add("act-disabled"); $("dislikeBtn").classList.add("act-disabled"); }
+    const canAct = !!(identity && identity.token);
+    if (!canAct) {
+      $("likeBtn").classList.add("act-disabled");
+      $("dislikeBtn").classList.add("act-disabled");
+    }
     $("likeBtn").addEventListener("click", () => vote(it.id, "like"));
     $("dislikeBtn").addEventListener("click", () => vote(it.id, "dislike"));
 
-    $("commentForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const text = $("cComment").value.trim();
-      if (!text) return;
-      if (!identity) { alert("请先登录，再评论。"); location.hash = "#login"; return; }
-      if (isMuted()) { alert("你已被禁言，暂时不能评论。"); return; }
-      if (qGet("comment") >= limits().comments) { alert("今日评论额度已用完，请联系管理员。"); return; }
-
-      const items = loadItems();
-      const item = items.find((x) => String(x.id) === String(it.id));
-      if (!item) return;
-      item.comments = item.comments || [];
-      item.comments.push({ author: identity.name, role: identity.role, text: text, time: nowText() });
-      if (!saveItems(items)) { alert("本地空间不足，评论没保存上。"); return; }
-      qInc("comment");
-      pushNotify(item.author, { msg: "回复了你：" + text, refType: "content", refId: item.id });
-      extractMentions(text).forEach((n) => pushNotify(n, { msg: "提到了你：" + text, refType: "content", refId: item.id }));
-      renderContentDetail(it.id);
-    });
+    if (canAct) {
+      $("commentForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = $("cComment").value.trim();
+        if (!text) return;
+        const r = await API.addComment(identity.token, "content", it.id, text);
+        if (r.error) { alert(r.error); return; }
+        renderContentDetail(it.id);
+      });
+    }
   }
 
-  function vote(id, type) {
-    if (isGuest()) { alert("登录后才能点赞或踩。"); location.hash = "#login"; return; }
-    const items = loadItems();
-    const it = items.find((x) => String(x.id) === String(id));
-    if (!it) return;
-    const vk = "vote:" + id + ":" + identity.uid;
-    let prev = ""; try { prev = localStorage.getItem(vk) || ""; } catch (e) {}
-    it.likes = it.likes || 0; it.dislikes = it.dislikes || 0;
-    if (prev === type) {
-      if (type === "like") it.likes = Math.max(0, it.likes - 1); else it.dislikes = Math.max(0, it.dislikes - 1);
-      try { localStorage.removeItem(vk); } catch (e) {}
-    } else {
-      if (prev === "like") it.likes = Math.max(0, it.likes - 1);
-      if (prev === "dislike") it.dislikes = Math.max(0, it.dislikes - 1);
-      if (type === "like") it.likes++; else it.dislikes++;
-      try { localStorage.setItem(vk, type); } catch (e) {}
-    }
-    saveItems(items);
+  async function vote(id, type) {
+    if (!identity || !identity.token) { alert("登录后才能点赞。"); return; }
+    const r = await API.voteContent(identity.token, id, type);
+    if (r.error) { alert(r.error); return; }
     renderContentDetail(id);
   }
 
   /* ================= 内容编辑 ================= */
   let selectedFiles = [];
+
   function renderFilePreview() {
-    const box = $("filePreview"); box.innerHTML = "";
+    const box = $("filePreview");
+    box.innerHTML = "";
     selectedFiles.forEach((f, i) => {
       const d = document.createElement("div");
       d.className = "thumb-file";
@@ -890,66 +878,57 @@
       const x = document.createElement("button");
       x.type = "button"; x.textContent = "×";
       x.addEventListener("click", () => { selectedFiles.splice(i, 1); renderFilePreview(); });
-      d.appendChild(x); box.appendChild(d);
+      d.appendChild(x);
+      box.appendChild(d);
     });
     $("fileName").textContent = selectedFiles.length ? "已选 " + selectedFiles.length + " 个文件" : "未选择文件";
   }
+
   function prepareCompose() {
-    const allowed = identity && identity.role !== "guest";
+    const allowed = identity && identity.token && identity.role !== "guest";
     $("contentForm").hidden = !allowed;
     $("composeHint").hidden = allowed;
-    if (allowed) $("composeHint").textContent = "";
   }
+
   function bindCompose() {
     $("cFile").addEventListener("change", (e) => {
-      const lim = limits();
-      const picked = Array.from(e.target.files || []); e.target.value = "";
-      if (!identity || identity.role === "guest") return;
+      const lim = SITE.quotas.user;
+      const picked = Array.from(e.target.files || []);
+      e.target.value = "";
+      if (!identity || !identity.token) return;
       const room = lim.filesPerPost - selectedFiles.length;
       picked.slice(0, Math.max(0, room)).forEach((f) => {
-        if (f.size > lim.fileMB * 1024 * 1024) { $("contentHint").textContent = "「" + f.name + "」超过 " + lim.fileMB + " MB，已跳过。"; return; }
-        selectedFiles.push({ file: f, name: f.name, size: f.size, mime: f.type || "" });
+        if (f.size > lim.fileMB * 1024 * 1024) {
+          $("contentHint").textContent = "「" + f.name + "」超过 " + lim.fileMB + " MB，已跳过。";
+          return;
+        }
+        selectedFiles.push({ name: f.name, size: f.size, mime: f.type || "", kind: (f.type || "").indexOf("image/") === 0 ? "image" : "video" });
       });
-      if (picked.length > room) $("contentHint").textContent = "一条内容最多 " + lim.filesPerPost + " 个文件，多余的已忽略。";
+      if (picked.length > room) $("contentHint").textContent = "一条内容最多 " + lim.filesPerPost + " 个文件。";
       renderFilePreview();
     });
 
     $("contentForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (isMuted()) { $("contentHint").textContent = "你已被禁言，暂时不能发布。"; return; }
-      const lim = limits();
-      if (!identity || identity.role === "guest") { $("contentHint").textContent = "游客不能发布内容，请先登录。"; return; }
-      if (qGet("content") >= lim.posts) { $("contentHint").textContent = "今日发布额度已用完，请联系管理员。"; return; }
+      if (!identity || !identity.token) { $("contentHint").textContent = "请先登录。"; return; }
       if (!selectedFiles.length) { $("contentHint").textContent = "先选至少一个文件。"; return; }
-      const title = $("cTitle").value.trim(); if (!title) return;
+      const title = $("cTitle").value.trim();
+      if (!title) return;
 
-      const storeBytes = 600 * 1024;
-      const files = [];
-      for (const s of selectedFiles) {
-        const isImg = (s.mime || "").indexOf("image/") === 0;
-        const isVid = (s.mime || "").indexOf("video/") === 0;
-        const info = { name: s.name, size: s.size, mime: s.mime, kind: isImg ? "image" : isVid ? "video" : "file", src: "" };
-        if ((isImg || isVid) && s.size <= storeBytes) info.src = await readDataURL(s.file);
-        files.push(info);
-      }
+      $("contentHint").textContent = "发布中……";
+      let r;
+      try {
+        r = await API.createContent(identity.token, title, $("cDesc").value.trim(), selectedFiles);
+      } catch (err) { $("contentHint").textContent = "网络错误：" + err.message; return; }
+      if (r.error) { $("contentHint").textContent = r.error; return; }
 
-      const items = loadItems();
-      items.unshift({
-        id: Date.now(), author: identity.name, role: identity.role, avatar: identity.avatar,
-        title: title, desc: $("cDesc").value.trim(), files: files, time: nowText(),
-        likes: 0, dislikes: 0, comments: []
-      });
-      if (!saveItems(items)) { $("contentHint").textContent = "本地空间不足，换小一点的文件试试。"; return; }
-      qInc("content");
-      extractMentions($("cDesc").value).forEach((n) => pushNotify(n, { msg: "提到了你：" + $("cDesc").value, refType: "content", refId: items[0].id }));
-
-      selectedFiles = []; renderFilePreview();
-      $("cTitle").value = ""; $("cDesc").value = ""; $("contentHint").textContent = "";
-      location.hash = "#content/" + items[0].id;
+      selectedFiles = [];
+      renderFilePreview();
+      $("cTitle").value = "";
+      $("cDesc").value = "";
+      $("contentHint").textContent = "";
+      location.hash = "#content/" + r.id;
     });
-  }
-  function readDataURL(file) {
-    return new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.readAsDataURL(file); });
   }
 
   /* ================= 讨论列表 ================= */
@@ -1532,17 +1511,7 @@
   function bindAdmin() {
     $("userForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      if (!isStaff()) return;
-      const name = $("newUserName").value.trim();
-      const pass = $("newUserPass").value;
-      if (!name || !pass) return;
-      if (!validName(name)) { $("newUserHint").textContent = "昵称只能使用英文字母。"; return; }
-      const r = createAccount(name, pass, "user", true);
-      if (r.err) { $("newUserHint").textContent = r.err; return; }
-      $("newUserHint").textContent = "已添加，UID：" + r.acc.uid;
-      $("newUserName").value = "";
-      $("newUserPass").value = "";
-      renderAdmin();
+      $("newUserHint").textContent = "账号管理还没接后端，下一批做。";
     });
 
     $("hwForm").addEventListener("submit", (e) => {
